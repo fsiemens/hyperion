@@ -1,12 +1,7 @@
 package de.fabiansiemens.hyperion.core.locale;
 
-import java.io.File;
-import java.net.MalformedURLException;
-import java.net.URL;
-import java.net.URLClassLoader;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.ResourceBundle;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -22,12 +17,6 @@ import net.dv8tion.jda.api.interactions.DiscordLocale;
 
 @Service
 public class LocalizedExpressionService {
-	
-	@Value("${locale.path:src/main/resources/locale}")
-	private String localePath;
-	
-	@Value("${locale.base-name:language}")
-	private String localeBaseName;
 	
 	@Value("${locale.max-depth:10}")
 	private int maxDepth;
@@ -45,9 +34,11 @@ public class LocalizedExpressionService {
 	private String paramClose;
 	
 	private final GuildService guildService;
+	private final HyperionMessageSource messageSource;
 	
-	public LocalizedExpressionService(@NonNull final GuildService guildService) {
+	public LocalizedExpressionService(@NonNull final GuildService guildService, @NonNull final HyperionMessageSource messageSource) {
 		this.guildService = guildService;
+		this.messageSource = messageSource;
 	}
 	
 	public String getLocalizedExpression(String id, @Nullable Guild guild) {
@@ -71,20 +62,11 @@ public class LocalizedExpressionService {
 		if(locale.equals(DiscordLocale.ENGLISH_US))
 			return getDefaultExpression(id, args);
 		
-		File file = new File(localePath);
-		URL[] urls;
-		try {
-			urls = new URL[]{file.toURI().toURL()};
-		} catch (MalformedURLException e) {
-			return expressionPlaceholderOpen + id + expressionPlaceholderClose + " - " + e.getLocalizedMessage();	//TODO Locale Errorhandling?
-		}
-		ClassLoader loader = new URLClassLoader(urls);
-		ResourceBundle bundle = ResourceBundle.getBundle(localeBaseName, locale.toLocale(), loader);
-		
-		if(!bundle.containsKey(id))
+		String content = messageSource.getMessage(id, null, null, locale.toLocale());
+		if(content == null)
 			return getDefaultExpression(id, args);
 		
-		return finalizeExpression(id, bundle.getString(id), guild, args, depth);
+		return finalizeExpression(id, content, guild, args, depth);
 	}
 	
 	public String getDefaultExpression(String id) {
@@ -96,20 +78,11 @@ public class LocalizedExpressionService {
 	}
 	
 	public String getDefaultExpression(String id, Arguments args, int depth) {
-		File file = new File(localePath);
-		URL[] urls;
-		try {
-			urls = new URL[]{file.toURI().toURL()};
-		} catch (MalformedURLException e) {
-			return expressionPlaceholderOpen + id + expressionPlaceholderClose + " - " + e.getLocalizedMessage();	//TODO Locale Errorhandling?
-		}
-		ClassLoader loader = new URLClassLoader(urls);
-		ResourceBundle bundle = ResourceBundle.getBundle(localeBaseName, Locale.ROOT, loader);
-			
-		if(!bundle.containsKey(id))
+		String content = messageSource.getMessage(id, null, null, Locale.ROOT);
+		if(content == null)
 			return expressionPlaceholderOpen + id + expressionPlaceholderClose;	//TODO Locale Errorhandling?
 		
-		return finalizeExpression(id, bundle.getString(id), null, args, depth);
+		return finalizeExpression(id, content, null, args, depth);
 	}
 	
 	private String finalizeExpression(String id, String content, Guild guild, Arguments args, int depth) {

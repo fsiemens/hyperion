@@ -1,13 +1,14 @@
 package de.fabiansiemens.hyperion.core.commands;
 
-import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -17,6 +18,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.fabiansiemens.hyperion.core.commands.data.CommandInfo;
+import de.fabiansiemens.hyperion.core.resources.ResourceResolver;
 import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import net.dv8tion.jda.api.utils.data.DataObject;
@@ -28,14 +30,23 @@ public class CommandImportService {
 	@Value("${commands.root}")
 	private String commandRootFolder;
 	
+	private final ResourceResolver resourceResolver;
+	
+	public CommandImportService(ResourceResolver resourceResolver) {
+		this.resourceResolver = resourceResolver;
+	}
+	
 	public CommandInfo importCommand(final String path) throws IOException {
 		ObjectMapper mapper = new ObjectMapper();
-		File file = new File(commandRootFolder + path);
+		Resource resource = resourceResolver.resolve(commandRootFolder + path);
 		
-		if(!file.exists())
+		if(!resource.exists())
 			throw new IOException("Command Data File '" + commandRootFolder + path + "' not found.");
 		
-		JsonNode root = mapper.readTree(file);
+		JsonNode root;
+		try(InputStream in = resource.getInputStream()) {
+			root = mapper.readTree(in);
+		}
 		JsonNode legacyNode = root.get("legacyData");
 		JsonNode slashNode = root.get("slashData");
 
@@ -53,12 +64,12 @@ public class CommandImportService {
 	}
 	
 	public String valueOf(final String xmlPath, final String key) throws IOException {
-		final String path = commandRootFolder + xmlPath;
+		final Resource resource = resourceResolver.resolve(commandRootFolder + xmlPath);
 		
-		try {
+		try(InputStream in = resource.getInputStream()) {
 			final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
 			final DocumentBuilder builder = factory.newDocumentBuilder();
-			final Document document = builder.parse(path);
+			final Document document = builder.parse(in);
 			
 			final Element container = (Element) document.getElementsByTagName(key).item(0);
 			return container.getTextContent();

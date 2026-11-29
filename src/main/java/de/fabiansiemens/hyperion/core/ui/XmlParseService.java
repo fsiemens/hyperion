@@ -274,7 +274,7 @@ public class XmlParseService {
 			case "button":
 				yield parseButton((Element) child, args, guild);
 			case "string-select":
-				yield parseStringSelect(element, args, guild, options, defaultOptions);
+				yield parseStringSelect((Element) child, args, guild, new LinkedList<>(options), defaultOptions);
 			default:
 				throw new UiParseException("Unexpected child tag in ActionRow declaration: " + child.getNodeName());
 			});

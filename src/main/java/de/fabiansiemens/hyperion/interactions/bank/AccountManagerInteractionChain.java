@@ -68,11 +68,12 @@ public class AccountManagerInteractionChain extends CommonAccountInteractionChai
 			return;
 		}
 		
-		List<Long> ids = event.getValue("user").getAsLongList();
+		// Users are resolved from the interaction itself, independent of the member cache (and usable in DMs)
+		List<User> users = event.getValue("user").getAsMentions().getUsers();
 		
-		if(!ids.isEmpty()) {
-			log.info("Adding Manager: {}", ids);
-			User user = event.getGuild().getMemberById(ids.getFirst()).getUser();
+		if(!users.isEmpty()) {
+			User user = users.getFirst();
+			log.info("Adding Manager: {}", user.getIdLong());
 			bankService.addManager(account, user).commit();
 		}
 		

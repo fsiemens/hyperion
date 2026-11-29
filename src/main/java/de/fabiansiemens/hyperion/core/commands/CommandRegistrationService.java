@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.hibernate.resource.beans.container.internal.NoSuchBeanException;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.context.ApplicationContext;
 
 import de.fabiansiemens.hyperion.core.annotations.Command;
@@ -60,7 +60,7 @@ public class CommandRegistrationService {
 				parent.addSubcommand(group, command);
 				log.debug("Registered SubCommand '{}' on parent '{}'", command.getName(), parent.getName());
 			}
-			catch (NoSuchBeanException e) {
+			catch (NoSuchBeanDefinitionException e) {
 				log.warn("Command {} references a SuperCommand Bean that does not exist", command.getName());
 				log.warn("Caused by: ", e);
 			}

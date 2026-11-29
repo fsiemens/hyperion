@@ -1,22 +1,32 @@
 package de.fabiansiemens.hyperion.core.ui;
 
-import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
+import javax.xml.transform.stream.StreamSource;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.ls.DOMImplementationLS;
+import org.w3c.dom.ls.LSInput;
 
 import de.fabiansiemens.hyperion.core.exceptions.UiParseException;
+import de.fabiansiemens.hyperion.core.resources.ResourceResolver;
 import de.fabiansiemens.hyperion.core.util.Arguments;
 import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.EmbedBuilder;
@@ -57,10 +67,16 @@ public class UiImportService {
 	@Value("${ui.selects.schema}")
 	private String selectSchemaFile;
 	
-	private final XmlParseService parseService;
+	/** Pseudo URI scheme for schemas, so that relative xs:include paths resolve against the classpath. */
+	private static final String SCHEMA_URI_PREFIX = "classpath:/";
 	
-	public UiImportService(XmlParseService parseService) {
+	private final XmlParseService parseService;
+	private final ResourceResolver resourceResolver;
+	private final Map<String, Schema> schemaCache = new ConcurrentHashMap<>();
+	
+	public UiImportService(XmlParseService parseService, ResourceResolver resourceResolver) {
 		this.parseService = parseService;
+		this.resourceResolver = resourceResolver;
 	}
 	
 	public String previewButtonId(String xmlPath) throws UiParseException {
@@ -105,14 +121,12 @@ public class UiImportService {
 	}
 
 	public EmbedBuilder parseEmbedJson(String dataPath) throws IOException {
-		File file = new File(xmlEmbedRoot + dataPath);
+		Resource resource = resourceResolver.resolve(xmlEmbedRoot + dataPath);
 		
-		if(!file.exists())
+		if(!resource.exists())
 			throw new IOException("Embed Data File '" + xmlEmbedRoot + dataPath + "' not found.");
 
-		FileReader reader = new FileReader(file);
-		
-		try {
+		try(Reader reader = new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8)) {
 			DataObject data = DataObject.fromJson(reader);
 			return EmbedBuilder.fromData(data);
 		}
@@ -136,19 +150,58 @@ public class UiImportService {
 	}
 	
 	private Document loadAndValidate(String xmlFile, String xsdFile) throws Exception {
-
-		SchemaFactory sf = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-		Schema schema = sf.newSchema(new File(xsdFile));
+		Resource xml = resourceResolver.resolve(xmlFile);
+		if(!xml.exists())
+			throw new IOException("UI Data File '" + xmlFile + "' not found.");
 		
 		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-		dbf.setSchema(schema);
+		dbf.setSchema(schemaOf(xsdFile));
 		dbf.setNamespaceAware(true);
 		dbf.setValidating(false);
 		
 		DocumentBuilder db = dbf.newDocumentBuilder();
-		Document doc = db.parse(new File(xmlFile));
+		Document doc;
+		try(InputStream in = xml.getInputStream()) {
+			doc = db.parse(in, xml.getDescription());
+		}
 		doc.getDocumentElement().normalize();
 		
 		return doc;
+	}
+	
+	/**
+	 * Schemas always come from the JAR (they describe what the parser supports) and are compiled once.
+	 */
+	private Schema schemaOf(String xsdFile) {
+		return schemaCache.computeIfAbsent(xsdFile, path -> {
+			try {
+				SchemaFactory sf = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
+				sf.setResourceResolver((type, namespaceURI, publicId, systemId, baseURI) -> resolveSchemaInclude(systemId, baseURI));
+				Resource xsd = resourceResolver.resolveClasspath(path);
+				try(InputStream in = xsd.getInputStream()) {
+					return sf.newSchema(new StreamSource(in, SCHEMA_URI_PREFIX + ResourceResolver.normalize(path)));
+				}
+			} catch(Exception e) {
+				throw new IllegalStateException("Could not load XML schema '" + path + "'", e);
+			}
+		});
+	}
+	
+	/** Resolves xs:include/xs:import relative to the including schema, again from the JAR. */
+	private LSInput resolveSchemaInclude(String systemId, String baseURI) {
+		if(systemId == null || baseURI == null || !baseURI.startsWith(SCHEMA_URI_PREFIX))
+			return null;
+		String resolved = URI.create(baseURI).resolve(systemId).toString();
+		Resource include = resourceResolver.resolveClasspath(resolved.substring(SCHEMA_URI_PREFIX.length()));
+		try {
+			DOMImplementationLS ls = (DOMImplementationLS) DocumentBuilderFactory.newInstance().newDocumentBuilder().getDOMImplementation();
+			LSInput input = ls.createLSInput();
+			input.setByteStream(include.getInputStream());
+			input.setSystemId(resolved);
+			input.setBaseURI(resolved);
+			return input;
+		} catch(Exception e) {
+			throw new IllegalStateException("Could not load included XML schema '" + resolved + "'", e);
+		}
 	}
 }

@@ -4,6 +4,7 @@
 	<xs:include schemaLocation="../buttons/ButtonSchema.xsd"/>
 	<xs:include schemaLocation="../CommonSchema.xsd"/>
 	<xs:include schemaLocation="../TextDisplaySchema.xsd"/>
+	<xs:include schemaLocation="../selects/StringSelectSchema.xsd"/>
 
     <!-- ===== Root Element ===== -->
     <xs:element name="container" type="containerType"/>
@@ -32,9 +33,11 @@
 
     <!-- ===== action-row ===== -->
     <xs:complexType name="actionRowType">
-        <xs:sequence maxOccurs="10">
-            <xs:element name="button" type="buttonType"/>
-        </xs:sequence>
+        <!-- Discord: either up to 5 visible buttons (more allowed here because of if-conditions) or exactly one select menu per row -->
+        <xs:choice>
+            <xs:element name="button" type="buttonType" maxOccurs="10"/>
+            <xs:element name="string-select" type="stringSelectType"/>
+        </xs:choice>
         <xs:attribute ref="if" use="optional"/>
     </xs:complexType>
 

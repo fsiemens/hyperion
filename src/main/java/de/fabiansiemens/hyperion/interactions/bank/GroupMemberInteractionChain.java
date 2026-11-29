@@ -61,8 +61,8 @@ public class GroupMemberInteractionChain extends CommonAccountInteractionChain {
 		
 		prepareMembersArgs(group, args, event.getUser());
 		Container groupPanel = getGroupPanel(group, args, event.getGuild(), event.getUser());
-		event.reply(les.getLocalizedExpression("success.group.member.add", event.getGuild(), Arguments.of("name", account.getName()))).setEphemeral(true).queue();
-		event.getHook().editOriginalComponents(groupPanel).useComponentsV2().queue();
+		event.editComponents(groupPanel).useComponentsV2().queue();
+		event.getHook().sendMessage(les.getLocalizedExpression("success.group.member.add", event.getGuild(), Arguments.of("name", account.getName()))).setEphemeral(true).queue();
 	}
 	
 	@InteractionCallback(id = "b.group.leave")
@@ -75,10 +75,10 @@ public class GroupMemberInteractionChain extends CommonAccountInteractionChain {
 			return;
 		}
 		
-		//List accounts owned by user
+		//List member accounts owned or managed by the user
 		List<BankAccount> members = group.getMembers()
-										.stream()				//Only Accounts owned by the current user
-										.filter(member -> isOwnerOrManager(group, event.getUser()))
+										.stream()
+										.filter(member -> isOwnerOrManager(member, event.getUser()))
 										.collect(Collectors.toList());
 		
 		//In case list is empty, send error
@@ -90,12 +90,13 @@ public class GroupMemberInteractionChain extends CommonAccountInteractionChain {
 		//In case the user has just 1 account as member, remove it OR if it is the owner send an error message
 		if(members.size() == 1) {
 			bankService.removeMember(group, members.getFirst()).commit();
-			event.reply(les.getLocalizedExpression("success.group.leave", event.getGuild())).setEphemeral(true).queue();
 			GroupAccount updated = (GroupAccount) getAccount(args.get("konto"));
 			
 			prepareMembersArgs(updated, args, event.getUser());
 			Container groupPanel = getGroupPanel(updated, args, event.getGuild(), event.getUser());
-			event.getHook().editOriginalComponents(groupPanel).useComponentsV2().queue();
+			event.editComponents(groupPanel).useComponentsV2().queue();
+			event.getHook().sendMessage(les.getLocalizedExpression("success.group.leave", event.getGuild())).setEphemeral(true).queue();
+			return;
 		}
 		
 		//In case the user has multiple accounts in group, send select menu
@@ -118,7 +119,7 @@ public class GroupMemberInteractionChain extends CommonAccountInteractionChain {
 		BankAccount account = getAccount(event.getValue("konto.modal.leave.account-select").getAsStringList().getFirst());
 		
 		bankService.removeMember(group, account).commit();
-		GroupAccount updated = (GroupAccount) getAccount(args.get("konto"));
+		GroupAccount updated = (GroupAccount) getAccount(args.get("group"));
 		
 		prepareMembersArgs(updated, args, event.getUser());
 		Container groupPanel = getGroupPanel(updated, args, event.getGuild(), event.getUser());
@@ -164,11 +165,8 @@ public class GroupMemberInteractionChain extends CommonAccountInteractionChain {
 		}
 		
 		List<BankAccount> members = group.getMembers();
-		List<BankAccount> membersOwnedByUser = members.stream()				//Only Accounts owned by the current user
-				.filter(member -> isOwnerOrManager(group, event.getUser()))
-				.collect(Collectors.toList());
 		
-		if(members.isEmpty()) {
+		if(members.stream().noneMatch(member -> member.getId().equals(account.getId()))) {
 			event.reply(les.getLocalizedExpression("error.group.account-not-a-member", event.getGuild())).setEphemeral(true).queue();
 			return;
 		}
@@ -179,12 +177,6 @@ public class GroupMemberInteractionChain extends CommonAccountInteractionChain {
 			return;
 		}
 		
-		//In case the selected account is the last account of the owner, send error message
-		if(membersOwnedByUser.size() <= 1 && isOwnerOrManager(account, event.getUser())) {
-			event.reply(les.getLocalizedExpression("error.group.transfer-ownership", event.getGuild())).setEphemeral(true).queue();
-			return;
-		}
-				
 		args.put("name", account.getName());
 		bankService.removeMember(group, account).commit();
 		Container accountPanel = getKontoPanel(account, args, event.getGuild(), event.getUser());
