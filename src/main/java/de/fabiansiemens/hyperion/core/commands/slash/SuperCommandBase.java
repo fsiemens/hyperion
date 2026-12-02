@@ -16,6 +16,9 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
 import net.dv8tion.jda.api.interactions.commands.build.SubcommandGroupData;
+import de.fabiansiemens.hyperion.core.exceptions.InteractionErrorHandler;
+import de.fabiansiemens.hyperion.core.feature.FeatureRegistry;
+import de.fabiansiemens.hyperion.core.util.Arguments;
 
 @Slf4j
 public class SuperCommandBase extends SlashCommandBase implements SuperCommand {
@@ -39,6 +42,14 @@ public class SuperCommandBase extends SlashCommandBase implements SuperCommand {
 		
 		if(command == null) {
 			event.reply(les.getLocalizedExpression("error.commands.not-found", event.getGuild())).queue();
+			return;
+		}
+		
+		// Subcommands may belong to another feature than their parent (e.g. /settings roll crit)
+		FeatureRegistry featureRegistry = context.getBean(FeatureRegistry.class);
+		String feature = featureRegistry.featureOf(command);
+		if(!featureRegistry.isActive(feature, event.isFromGuild() ? event.getGuild().getIdLong() : null)) {
+			context.getBean(InteractionErrorHandler.class).reply(event, "error.feature.disabled", Arguments.of("feature", "@{.feature.name." + feature + "}@"));
 			return;
 		}
 		

@@ -7,6 +7,8 @@ import de.fabiansiemens.hyperion.core.commands.CommandRegistrationService;
 import de.fabiansiemens.hyperion.core.commands.ICommand;
 import de.fabiansiemens.hyperion.core.events.LegacyCommandEvent;
 import de.fabiansiemens.hyperion.core.exceptions.InteractionErrorHandler;
+import de.fabiansiemens.hyperion.core.feature.FeatureExecutors;
+import de.fabiansiemens.hyperion.core.feature.FeatureRegistry;
 import de.fabiansiemens.hyperion.core.jda.JDAManager;
 import de.fabiansiemens.hyperion.core.locale.LocalizedExpressionService;
 import de.fabiansiemens.hyperion.core.systems.ManageableSystem;
@@ -29,16 +31,22 @@ public class LegacyCommandListener implements ManageableSystem {
 	private final LocalizedExpressionService les;
 	private final CommandRegistrationService commandRegistrationService;
 	private final InteractionErrorHandler errorHandler;
+	private final FeatureRegistry featureRegistry;
+	private final FeatureExecutors featureExecutors;
 	
 	public LegacyCommandListener(
 			@NonNull final JDAManager jdaManager, 
 			@NonNull final LocalizedExpressionService les,
 			@NonNull final CommandRegistrationService commandRegistrationService,
-			@NonNull final InteractionErrorHandler errorHandler) {
+			@NonNull final InteractionErrorHandler errorHandler,
+			@NonNull final FeatureRegistry featureRegistry,
+			@NonNull final FeatureExecutors featureExecutors) {
 		this.jdaManager = jdaManager;
 		this.les = les;
 		this.commandRegistrationService = commandRegistrationService;
 		this.errorHandler = errorHandler;
+		this.featureRegistry = featureRegistry;
+		this.featureExecutors = featureExecutors;
 		this.availability = SystemAvailability.NOT_LAUNCHED;
 	}
 	
@@ -77,6 +85,12 @@ public class LegacyCommandListener implements ManageableSystem {
 			return;
 		}
 		
+		String feature = featureRegistry.featureOf(command);
+		if(!featureRegistry.isActive(feature, event.isFromGuild() ? event.getGuild().getIdLong() : null)) {
+			sendLocalized("error.feature.disabled", event, Arguments.of("feature", "@{.feature.name." + feature + "}@"));
+			return;
+		}
+		
 		try {
 			if(((LegacyCommand) command).shouldDeleteInitMessage())
 				event.getMessage().delete().queue();
@@ -84,11 +98,13 @@ public class LegacyCommandListener implements ManageableSystem {
 		
 		String prompt = content.substring(command.getName().length()).strip();
 		LegacyCommandEvent legacyEvent = new LegacyCommandEvent(event, prompt, (LegacyCommand) command);
-		try {
-			((LegacyCommand) command).performLegacyCommand(legacyEvent);
-		} catch (Exception e) {
-			errorHandler.handle(event, e);
-		}
+		featureExecutors.execute(feature, () -> {
+			try {
+				((LegacyCommand) command).performLegacyCommand(legacyEvent);
+			} catch (Exception e) {
+				errorHandler.handle(event, e);
+			}
+		}, () -> sendLocalized("error.common.busy", event));
 	}
 
 	@Override

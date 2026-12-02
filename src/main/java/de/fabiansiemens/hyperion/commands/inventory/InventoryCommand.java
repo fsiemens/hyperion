@@ -14,8 +14,10 @@ import de.fabiansiemens.hyperion.ui.embeds.inventory.InventoryFolderEmbed;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Command(dataFile = "inventory/Inventory.json")
+@Feature("inventory")
 public class InventoryCommand extends SlashCommandBase {
 
 	private InventoryFolderEmbed embed;

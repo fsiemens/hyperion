@@ -20,9 +20,11 @@ import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.entities.Message.Attachment;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.utils.FileUpload;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Slf4j
 @Subcommand(dataFile = "settings/user/CritSuccess.json", parent = UserSettingsCommand.class, group = "roll")
+@Feature("roll")
 public class UserRollCritSuccessSettingsCommand extends SlashCommandBase {
 
 	@Value("${roll.image.max-size:500}")

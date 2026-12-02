@@ -8,8 +8,10 @@ import de.fabiansiemens.hyperion.core.annotations.Command;
 import de.fabiansiemens.hyperion.core.commands.slash.SlashCommandBase;
 import de.fabiansiemens.hyperion.core.exceptions.UiParseException;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Command(dataFile = "misc/Birthday.json")
+@Feature("scheduling")
 public class BirthdayCommand extends SlashCommandBase {
 
 	public BirthdayCommand(ApplicationContext context)

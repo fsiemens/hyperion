@@ -10,8 +10,10 @@ import de.fabiansiemens.hyperion.core.exceptions.UiParseException;
 import de.fabiansiemens.hyperion.core.features.calculate.CalculateService;
 import de.fabiansiemens.hyperion.core.util.Arguments;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Subcommand(dataFile = "calculate/MML.json", parent = CalculateCommand.class, group = "")
+@Feature("calculate")
 public class CalculateMMLCommand extends SlashCommandBase {
 
 	private final CalculateService calcServ;

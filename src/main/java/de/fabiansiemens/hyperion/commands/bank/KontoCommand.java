@@ -9,8 +9,10 @@ import de.fabiansiemens.hyperion.core.commands.slash.SlashCommandBase;
 import de.fabiansiemens.hyperion.core.exceptions.UiParseException;
 import de.fabiansiemens.hyperion.interactions.bank.AccountSelectInteractionChain;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Command(dataFile = "bank/Konto.json")
+@Feature("bank")
 public class KontoCommand extends SlashCommandBase {
 
 	private AccountSelectInteractionChain accountInteractionChain;

@@ -22,9 +22,11 @@ import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.modals.Modal;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Primary
 @InteractionChain
+@Feature("audio")
 public class CommonAudioInteractionChain extends InteractionChainBase {
 
 	@Value("${lavalink.search-prefix.youtube}")

@@ -6,6 +6,8 @@ import de.fabiansiemens.hyperion.core.annotations.JdaListener;
 import de.fabiansiemens.hyperion.core.commands.CommandRegistrationService;
 import de.fabiansiemens.hyperion.core.commands.ICommand;
 import de.fabiansiemens.hyperion.core.exceptions.InteractionErrorHandler;
+import de.fabiansiemens.hyperion.core.feature.FeatureExecutors;
+import de.fabiansiemens.hyperion.core.feature.FeatureRegistry;
 import de.fabiansiemens.hyperion.core.locale.LocalizedExpressionService;
 import de.fabiansiemens.hyperion.core.util.Arguments;
 import lombok.AllArgsConstructor;
@@ -24,6 +26,8 @@ public class SlashCommandListener {
 	private CommandRegistrationService commandRegistrationService;
 	private LocalizedExpressionService les;
 	private InteractionErrorHandler errorHandler;
+	private FeatureRegistry featureRegistry;
+	private FeatureExecutors featureExecutors;
 	
 	@SubscribeEvent
 	public void onSlashCommandInteractionEvent(SlashCommandInteractionEvent event) {
@@ -43,10 +47,19 @@ public class SlashCommandListener {
 			return;
 		}
 		
-		try {
-			((SlashCommand) command).performSlashCommand(event);
-		} catch (Exception e) {
-			errorHandler.handle(event, e);
+		String feature = featureRegistry.featureOf(command);
+		Long guildId = event.isFromGuild() ? event.getGuild().getIdLong() : null;
+		if(!featureRegistry.isActive(feature, guildId)) {
+			errorHandler.reply(event, "error.feature.disabled", Arguments.of("feature", "@{.feature.name." + feature + "}@"));
+			return;
 		}
+		
+		featureExecutors.execute(feature, () -> {
+			try {
+				((SlashCommand) command).performSlashCommand(event);
+			} catch (Exception e) {
+				errorHandler.handle(event, e);
+			}
+		}, () -> errorHandler.reply(event, "error.common.busy"));
 	}
 }

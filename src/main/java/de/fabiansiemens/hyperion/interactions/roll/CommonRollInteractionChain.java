@@ -32,9 +32,11 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.interactions.InteractionHook;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Primary
 @InteractionChain
+@Feature("roll")
 public class CommonRollInteractionChain extends InteractionChainBase {
 	
 //	private static final String CLOSE_DETAILS_BUTTON_PATH = "roll/CloseDetails.xml";

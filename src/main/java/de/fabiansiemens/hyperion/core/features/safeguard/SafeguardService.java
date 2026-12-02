@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Service;
 
 import de.fabiansiemens.hyperion.core.annotations.JdaListener;
+import de.fabiansiemens.hyperion.core.feature.FeatureRegistry;
 import de.fabiansiemens.hyperion.core.locale.LocalizedExpressionService;
 import de.fabiansiemens.hyperion.core.user.UserData;
 import de.fabiansiemens.hyperion.core.user.UserService;
@@ -21,15 +22,18 @@ import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.concrete.PrivateChannel;
 import net.dv8tion.jda.api.events.guild.voice.GuildVoiceUpdateEvent;
 import net.dv8tion.jda.api.hooks.SubscribeEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Service
 @Slf4j
 @JdaListener
 @AllArgsConstructor
+@Feature("safeguard")
 public class SafeguardService {
 
 	private final UserService userService;
 	private final LocalizedExpressionService les;
+	private final FeatureRegistry featureRegistry;
 
 	@Nullable
 	public SafeguardEntity getSafeguard(User user) {
@@ -45,6 +49,9 @@ public class SafeguardService {
 	@SubscribeEvent
 	public void onMemberVoiceChatJoin(GuildVoiceUpdateEvent event) {
 		if(event.getChannelJoined() == null)
+			return;
+		
+		if(!featureRegistry.isActive("safeguard", event.getGuild().getIdLong()))
 			return;
 		
 		Member member = event.getMember();

@@ -16,8 +16,10 @@ import de.fabiansiemens.hyperion.core.user.settings.UserSettings;
 import de.fabiansiemens.hyperion.core.util.Arguments;
 import de.fabiansiemens.hyperion.persistence.safeguard.SafeguardEntity;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Subcommand(dataFile = "settings/user/safeguard/Lock.json", parent = UserSettingsCommand.class, group = "safeguard")
+@Feature("safeguard")
 public class SafeguardLockCommand extends SlashCommandBase {
 
 	private final UserService userService;

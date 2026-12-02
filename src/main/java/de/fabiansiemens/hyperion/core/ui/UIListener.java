@@ -4,6 +4,8 @@ import java.lang.reflect.Method;
 
 import de.fabiansiemens.hyperion.core.annotations.JdaListener;
 import de.fabiansiemens.hyperion.core.exceptions.InteractionErrorHandler;
+import de.fabiansiemens.hyperion.core.feature.FeatureExecutors;
+import de.fabiansiemens.hyperion.core.feature.FeatureRegistry;
 import de.fabiansiemens.hyperion.core.locale.LocalizedExpressionService;
 import de.fabiansiemens.hyperion.core.util.Arguments;
 import lombok.AllArgsConstructor;
@@ -31,6 +33,8 @@ public class UIListener {
 	private final LocalizedExpressionService les;
 	private final UIRegistrationService uiRegistrationService;
 	private final InteractionErrorHandler errorHandler;
+	private final FeatureRegistry featureRegistry;
+	private final FeatureExecutors featureExecutors;
 	
 	@SubscribeEvent
 	public void onButtonInteraction(ButtonInteractionEvent event) {
@@ -67,11 +71,20 @@ public class UIListener {
 			return;
 		}
 		
-		try {
-			callback.invoke(target, event, args);
-		} catch (Exception e) {
-			errorHandler.handle(event, e);
+		String feature = featureRegistry.featureOf(target);
+		Long guildId = event.getGuild() == null ? null : event.getGuild().getIdLong();
+		if(!featureRegistry.isActive(feature, guildId)) {
+			errorHandler.reply(event, "error.feature.disabled", Arguments.of("feature", "@{.feature.name." + feature + "}@"));
+			return;
 		}
+		
+		featureExecutors.execute(feature, () -> {
+			try {
+				callback.invoke(target, event, args);
+			} catch (Exception e) {
+				errorHandler.handle(event, e);
+			}
+		}, () -> errorHandler.reply(event, "error.common.busy"));
 	}
 	
 	private JointIdArgs getIdAndArguments(String customId) {

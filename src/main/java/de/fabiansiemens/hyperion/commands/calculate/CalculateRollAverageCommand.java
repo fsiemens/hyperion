@@ -10,8 +10,10 @@ import de.fabiansiemens.hyperion.core.exceptions.UiParseException;
 import de.fabiansiemens.hyperion.core.features.roll.RollService;
 import de.fabiansiemens.hyperion.core.util.Arguments;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Subcommand(dataFile = "calculate/RollAverage.json", parent = CalculateCommand.class, group = "")
+@Feature("calculate")
 public class CalculateRollAverageCommand extends SlashCommandBase {
 
 	private final RollService rollServ;

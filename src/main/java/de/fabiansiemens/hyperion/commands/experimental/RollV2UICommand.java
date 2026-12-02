@@ -20,8 +20,10 @@ import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import net.dv8tion.jda.api.components.separator.Separator;
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Command(dataFile = "experimental/RollV2UI.json")
+@Feature("roll")
 public class RollV2UICommand extends SlashCommandBase {
 
 	public RollV2UICommand(@NonNull ApplicationContext context)

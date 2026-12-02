@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<container xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../PanelSchema.xsd" id="p.feature">
+
+	<text-display>
+		<h1>@{.feature.panel.title}@</h1>
+		<text>@{.feature.panel.description}@</text>
+	</text-display>
+
+	<separator divider="true" spacing="1" />
+
+	<text-display>
+		<text>{featureList}</text>
+	</text-display>
+
+	<separator divider="true" spacing="1" />
+
+	<action-row>
+		<string-select id="ss.feature.select" min="1" max="1" required="true">
+			<placeholder>@{.feature.panel.select}@</placeholder>
+			<option for="features">
+				<label>{name}</label>
+				<value>{id}</value>
+				<description>{summary}</description>
+			</option>
+		</string-select>
+	</action-row>
+
+	<text-display if="#hasSelection">
+		<h3>{selectedName}</h3>
+		<text>{selectedDetails}</text>
+	</text-display>
+
+	<action-row if="#hasSelection &amp;&amp; #inGuild &amp;&amp; #canManageGuild">
+		<button id="b.feature.guild" style="success" params="feature, state=on" disabled="#guildState == 'on'">
+			<text>@{.feature.button.guild.on}@</text>
+		</button>
+		<button id="b.feature.guild" style="danger" params="feature, state=off" disabled="#guildState == 'off'">
+			<text>@{.feature.button.guild.off}@</text>
+		</button>
+		<button id="b.feature.guild" style="secondary" params="feature, state=default" disabled="#guildState == 'default'">
+			<text>@{.feature.button.guild.default}@</text>
+		</button>
+	</action-row>
+
+	<action-row if="#hasSelection &amp;&amp; #isGlobalAdmin">
+		<button id="b.feature.global" style="success" params="feature, mode=ENABLED" disabled="#globalMode == 'ENABLED'">
+			<text>@{.feature.button.global.enabled}@</text>
+		</button>
+		<button id="b.feature.global" style="danger" params="feature, mode=DISABLED" disabled="#globalMode == 'DISABLED'">
+			<text>@{.feature.button.global.disabled}@</text>
+		</button>
+		<button id="b.feature.global" style="secondary" params="feature, mode=OPT_IN" disabled="#globalMode == 'OPT_IN'">
+			<text>@{.feature.button.global.opt-in}@</text>
+		</button>
+	</action-row>
+
+	<action-row if="#isGlobalAdmin">
+		<button id="b.feature.reload" style="secondary">
+			<text>@{.feature.button.reload}@</text>
+		</button>
+	</action-row>
+
+</container>

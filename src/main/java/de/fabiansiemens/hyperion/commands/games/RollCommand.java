@@ -11,8 +11,10 @@ import de.fabiansiemens.hyperion.core.events.LegacyCommandEvent;
 import de.fabiansiemens.hyperion.core.exceptions.UiParseException;
 import de.fabiansiemens.hyperion.interactions.roll.CommonRollInteractionChain;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Command(dataFile = "games/Roll.json")
+@Feature("roll")
 public class RollCommand extends SlashCommandBase implements UniversalCommand {
 	
 	public RollCommand(ApplicationContext context) throws IllegalArgumentException, IOException {

@@ -10,8 +10,10 @@ import de.fabiansiemens.hyperion.core.exceptions.UiParseException;
 import de.fabiansiemens.hyperion.interactions.audio.CommonAudioInteractionChain;
 import lombok.NonNull;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Command(dataFile = "audio/Player.json")
+@Feature("audio")
 public class PlayerCommand extends SlashCommandBase {
 
 	public PlayerCommand(@NonNull ApplicationContext context)

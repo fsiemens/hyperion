@@ -40,12 +40,14 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.modals.ModalMapping;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 /**
  * Public draw panel (/draw) and the owner's ephemeral settings panel.
  */
 @Slf4j
 @InteractionChain
+@Feature("draw")
 public class DrawInteractionChain extends InteractionChainBase {
 
 	private static final String PANEL_PATH = "draw/DrawPanel.xml";

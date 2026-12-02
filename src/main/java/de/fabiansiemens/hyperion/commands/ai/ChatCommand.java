@@ -14,11 +14,13 @@ import de.fabiansiemens.hyperion.core.features.ai.AiService;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.utils.AttachedFile;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 /**
  * 
  */
 @Command(dataFile = "ai/Chat.json")
+@Feature("ai")
 public class ChatCommand extends SlashCommandBase {
 
 	private AiService aiService;

@@ -12,8 +12,10 @@ import de.fabiansiemens.hyperion.core.user.UserData;
 import de.fabiansiemens.hyperion.core.user.UserService;
 import de.fabiansiemens.hyperion.core.user.settings.UserSettings;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Subcommand(dataFile = "settings/user/Crit.json", parent = UserSettingsCommand.class, group = "roll")
+@Feature("roll")
 public class UserRollCritSettingsCommand extends SlashCommandBase {
 
 	private final UserService userService;

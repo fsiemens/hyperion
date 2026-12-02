@@ -60,9 +60,16 @@ public class InteractionErrorHandler {
 	 * Answers an interaction ephemerally with the localized expression of the given key.
 	 */
 	public void reply(IReplyCallback event, String localeKey) {
+		reply(event, localeKey, Arguments.empty());
+	}
+
+	/**
+	 * Answers an interaction ephemerally with the localized expression of the given key and arguments.
+	 */
+	public void reply(IReplyCallback event, String localeKey, Arguments args) {
 		String text;
 		try {
-			text = les.getLocalizedExpression(localeKey, event.getGuild());
+			text = les.getLocalizedExpression(localeKey, event.getGuild(), args);
 		} catch (Exception e) {
 			log.warn("Could not resolve locale key '{}'", localeKey, e);
 			text = FALLBACK_TEXT;

@@ -12,9 +12,11 @@ import de.fabiansiemens.hyperion.core.features.calculate.CalculateService;
 import de.fabiansiemens.hyperion.core.util.Arguments;
 import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Slf4j
 @Subcommand(dataFile = "calculate/Health.json", parent = CalculateCommand.class, group = "")
+@Feature("calculate")
 public class CalculateHealthCommand extends SlashCommandBase {
 	
 	private final CalculateService calcServ;

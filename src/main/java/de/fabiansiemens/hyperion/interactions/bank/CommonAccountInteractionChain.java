@@ -33,11 +33,13 @@ import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.modals.Modal;
+import de.fabiansiemens.hyperion.core.feature.Feature;
 
 @Slf4j
 @Getter
 @Primary
 @InteractionChain
+@Feature("bank")
 public class CommonAccountInteractionChain extends InteractionChainBase {
 	
 	protected final AccountService bankService;
