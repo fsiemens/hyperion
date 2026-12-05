@@ -20,6 +20,8 @@ import de.fabiansiemens.hyperion.core.exceptions.DrawException;
 import de.fabiansiemens.hyperion.core.exceptions.UiParseException;
 import de.fabiansiemens.hyperion.core.features.draw.DrawResult;
 import de.fabiansiemens.hyperion.core.features.draw.DrawService;
+import de.fabiansiemens.hyperion.core.features.draw.DrawTemplate;
+import de.fabiansiemens.hyperion.core.features.draw.DrawTemplateService;
 import de.fabiansiemens.hyperion.core.util.Arguments;
 import de.fabiansiemens.hyperion.core.util.TextUtil;
 import de.fabiansiemens.hyperion.interactions.InteractionChainBase;
@@ -30,15 +32,19 @@ import net.dv8tion.jda.api.components.MessageTopLevelComponent;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.container.Container;
 import net.dv8tion.jda.api.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.components.textdisplay.TextDisplay;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.Message.MentionType;
+import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.interactions.InteractionHook;
+import net.dv8tion.jda.api.interactions.callbacks.IMessageEditCallback;
+import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.modals.ModalMapping;
 import de.fabiansiemens.hyperion.core.feature.Feature;
 
@@ -59,17 +65,26 @@ public class DrawInteractionChain extends InteractionChainBase {
 	private static final String DEFAULT_PRIZE_MODAL_PATH = "draw/DrawDefaultPrize.xml";
 	private static final String MAX_MODAL_PATH = "draw/DrawMaxParticipants.xml";
 	private static final String PARTICIPANT_REMOVE_MODAL_PATH = "draw/DrawParticipantRemove.xml";
+	private static final String CONFIRM_PANEL_PATH = "draw/DrawConfirmPanel.xml";
+	private static final String TRANSFER_MODAL_PATH = "draw/DrawTransferOwnership.xml";
+	private static final String INFO_MODAL_PATH = "draw/DrawInfo.xml";
+
+	private static final String CONFIRM_CLEAR = "clear";
+	private static final String CONFIRM_DELETE = "delete";
 
 	/** Components V2 messages allow 4000 characters of text in total; leave room for the fixed texts. */
 	private static final int PANEL_TEXT_BUDGET = 3300;
 	private static final int MIN_PARTICIPANT_BUDGET = 500;
 	private static final int SUMMARY_LENGTH = 90;
+	private static final int SETTINGS_DESCRIPTION_LENGTH = 300;
 
 	private final DrawService drawService;
+	private final DrawTemplateService templateService;
 
 	public DrawInteractionChain(ApplicationContext context) {
 		super(context);
 		this.drawService = context.getBean(DrawService.class);
+		this.templateService = context.getBean(DrawTemplateService.class);
 	}
 
 	// ===== Command =====
@@ -79,7 +94,13 @@ public class DrawInteractionChain extends InteractionChainBase {
 		if(guild == null)
 			throw new DrawException("error.draw.guild-only");
 
-		DrawEntity draw = drawService.create(guild.getIdLong(), event.getChannelIdLong(), event.getUser().getIdLong());
+		OptionMapping templateOption = event.getOption("template");
+		DrawTemplate template = templateOption == null ? null : templateService.load(templateOption.getAsString(), guild);
+
+		OptionMapping nameOption = event.getOption("name");
+		String title = nameOption == null ? null : nameOption.getAsString();
+
+		DrawEntity draw = drawService.create(guild.getIdLong(), event.getChannelIdLong(), event.getUser().getIdLong(), template, title);
 		Container panel = buildPanel(draw, guild);
 
 		event.replyComponents(panel).useComponentsV2()
@@ -215,6 +236,24 @@ public class DrawInteractionChain extends InteractionChainBase {
 		refreshSettings(event, draw);
 	}
 
+	// ===== Settings: name and description =====
+
+	@InteractionCallback(id = "b.draw.info")
+	public void onInfoButtonInteraction(ButtonInteractionEvent event, Arguments args) throws ArgumentTypeException, UiParseException {
+		DrawEntity draw = ownedDraw(args, event.getUser().getIdLong());
+		Arguments modalArgs = Arguments.of("draw", draw.getId())
+				.put("title", nonNull(draw.getTitle()))
+				.put("description", nonNull(draw.getDescription()));
+		event.replyModal(uiProvider.modalOf(INFO_MODAL_PATH, event.getGuild(), modalArgs)).queue();
+	}
+
+	@InteractionCallback(id = "m.draw.info")
+	public void onInfoModalInteraction(ModalInteractionEvent event, Arguments args) throws ArgumentTypeException, UiParseException {
+		DrawEntity draw = drawService.setInfo(drawId(args), event.getUser().getIdLong(),
+				value(event, "title"), value(event, "description"));
+		refreshSettings(event, draw);
+	}
+
 	// ===== Settings: default prize, limit, participants =====
 
 	@InteractionCallback(id = "b.draw.default-prize")
@@ -275,6 +314,76 @@ public class DrawInteractionChain extends InteractionChainBase {
 			.setEphemeral(true).queue();
 	}
 
+	// ===== Settings: clear, delete, transfer =====
+
+	@InteractionCallback(id = "b.draw.participant.clear")
+	public void onParticipantClearButtonInteraction(ButtonInteractionEvent event, Arguments args) throws ArgumentTypeException, UiParseException {
+		DrawEntity draw = ownedDraw(args, event.getUser().getIdLong());
+		if(draw.getParticipants().isEmpty())
+			throw new DrawException("error.draw.no-participants");
+		event.editComponents(buildConfirm(draw, event.getGuild(), CONFIRM_CLEAR)).useComponentsV2().queue();
+	}
+
+	@InteractionCallback(id = "b.draw.delete")
+	public void onDeleteButtonInteraction(ButtonInteractionEvent event, Arguments args) throws ArgumentTypeException, UiParseException {
+		DrawEntity draw = ownedDraw(args, event.getUser().getIdLong());
+		event.editComponents(buildConfirm(draw, event.getGuild(), CONFIRM_DELETE)).useComponentsV2().queue();
+	}
+
+	@InteractionCallback(id = "b.draw.confirm.cancel")
+	public void onConfirmCancelButtonInteraction(ButtonInteractionEvent event, Arguments args) throws ArgumentTypeException, UiParseException {
+		DrawEntity draw = ownedDraw(args, event.getUser().getIdLong());
+		event.editComponents(buildSettings(draw, event.getGuild())).useComponentsV2().queue();
+	}
+
+	@InteractionCallback(id = "b.draw.confirm.clear")
+	public void onConfirmClearButtonInteraction(ButtonInteractionEvent event, Arguments args) throws ArgumentTypeException, UiParseException {
+		long drawId = drawId(args);
+		Guild guild = event.getGuild();
+		int removed = drawService.clearParticipants(drawId, event.getUser().getIdLong());
+		DrawEntity draw = drawService.get(drawId);
+
+		event.editComponents(buildSettings(draw, guild)).useComponentsV2().queue();
+		updatePublicPanel(draw, guild);
+		event.getHook().sendMessage(les.getLocalizedExpression("success.draw.participants-removed", guild, Arguments.of("count", removed)))
+			.setEphemeral(true).queue();
+	}
+
+	@InteractionCallback(id = "b.draw.confirm.delete")
+	public void onConfirmDeleteButtonInteraction(ButtonInteractionEvent event, Arguments args) throws ArgumentTypeException {
+		Guild guild = event.getGuild();
+		DrawEntity draw = drawService.delete(drawId(args), event.getUser().getIdLong());
+
+		replaceWithNotice(event, les.getLocalizedExpression("success.draw.deleted", guild));
+		deletePublicPanel(draw, guild);
+	}
+
+	@InteractionCallback(id = "b.draw.transfer")
+	public void onTransferButtonInteraction(ButtonInteractionEvent event, Arguments args) throws ArgumentTypeException, UiParseException {
+		DrawEntity draw = ownedDraw(args, event.getUser().getIdLong());
+		event.replyModal(uiProvider.modalOf(TRANSFER_MODAL_PATH, event.getGuild(), Arguments.of("draw", draw.getId()))).queue();
+	}
+
+	@InteractionCallback(id = "m.draw.transfer")
+	public void onTransferModalInteraction(ModalInteractionEvent event, Arguments args) throws ArgumentTypeException, UiParseException {
+		ModalMapping selection = event.getValue("user");
+		List<User> users = selection == null ? List.of() : selection.getAsMentions().getUsers();
+		if(users.isEmpty())
+			throw new DrawException("error.draw.invalid-owner");
+
+		User newOwner = users.getFirst();
+		if(newOwner.isBot() || newOwner.isSystem())
+			throw new DrawException("error.draw.invalid-owner");
+
+		Guild guild = event.getGuild();
+		DrawEntity draw = drawService.transferOwnership(drawId(args), event.getUser().getIdLong(), newOwner.getIdLong());
+
+		// The settings of the previous owner no longer work, replace them with a notice
+		replaceWithNotice(event, les.getLocalizedExpression("success.draw.ownership-transferred", guild,
+				Arguments.of("owner", mention(newOwner.getIdLong()))));
+		updatePublicPanel(draw, guild);
+	}
+
 	// ===== Draw results =====
 
 	private void sendResults(ButtonInteractionEvent event, DrawEntity draw, DrawResult result) {
@@ -284,7 +393,7 @@ public class DrawInteractionChain extends InteractionChainBase {
 		List<CompletableFuture<Long>> deliveries = new ArrayList<>();
 		for(Map.Entry<Long, DrawResult.Prize> entry : result.assignments().entrySet()) {
 			long userId = entry.getKey();
-			String text = dmText(guild, result, entry.getValue(), jumpUrl);
+			String text = dmText(guild, draw, result, entry.getValue(), jumpUrl);
 			deliveries.add(event.getJDA().openPrivateChannelById(userId)
 				.flatMap(channel -> channel.sendMessage(text))
 				.submit()
@@ -315,10 +424,11 @@ public class DrawInteractionChain extends InteractionChainBase {
 		});
 	}
 
-	private String dmText(Guild guild, DrawResult result, DrawResult.Prize prize, String jumpUrl) {
+	private String dmText(Guild guild, DrawEntity draw, DrawResult result, DrawResult.Prize prize, String jumpUrl) {
 		Arguments args = Arguments.of("round", result.round())
 				.put("prize", prize.name())
 				.put("message", nonNull(prize.message()))
+				.put("title", draw.getTitle() == null ? "" : " **" + draw.getTitle() + "**")
 				.put("guild", guild == null ? "" : guild.getName())
 				.put("link", jumpUrl);
 		String key = prize.message() == null ? ".draw.dm" : ".draw.dm-with-message";
@@ -332,9 +442,15 @@ public class DrawInteractionChain extends InteractionChainBase {
 		boolean revealed = result.map(DrawResult::revealed).orElse(false);
 
 		String prizeList = prizeList(draw);
-		int participantBudget = Math.max(MIN_PARTICIPANT_BUDGET, PANEL_TEXT_BUDGET - prizeList.length());
+		String description = draw.getDescription() == null ? "" : quote(draw.getDescription());
+		int infoLength = description.length() + nonNull(draw.getTitle()).length();
+		int participantBudget = Math.max(MIN_PARTICIPANT_BUDGET, PANEL_TEXT_BUDGET - prizeList.length() - infoLength);
 
 		Arguments args = Arguments.of("draw", draw.getId())
+				.put("hasTitle", draw.getTitle() != null)
+				.put("title", nonNull(draw.getTitle()))
+				.put("hasDescription", draw.getDescription() != null)
+				.put("description", description)
 				.put("owner", mention(draw.getOwnerId()))
 				.put("participantCount", draw.getParticipants().size())
 				.put("maxParticipants", maxText(draw))
@@ -352,6 +468,7 @@ public class DrawInteractionChain extends InteractionChainBase {
 		Arguments args = Arguments.of("draw", draw.getId())
 				.put("prizeCount", draw.getPrizes().size())
 				.put("participantCount", draw.getParticipants().size())
+				.put("infoDetails", infoDetails(draw))
 				.put("prizeDetails", prizeDetails(draw))
 				.put("defaultPrizeDetails", defaultPrizeDetails(draw))
 				.put("maxParticipants", maxText(draw))
@@ -364,6 +481,29 @@ public class DrawInteractionChain extends InteractionChainBase {
 			components.add(ActionRow.of(select));
 		}
 		return components;
+	}
+
+	private Container buildConfirm(DrawEntity draw, @Nullable Guild guild, String action) throws UiParseException {
+		Arguments args = Arguments.of("draw", draw.getId())
+				.put("action", action)
+				.put("participantCount", draw.getParticipants().size());
+		return uiProvider.panelOf(CONFIRM_PANEL_PATH, guild, args);
+	}
+
+	private void replaceWithNotice(IMessageEditCallback event, String text) {
+		event.editComponents(Container.of(TextDisplay.of(text))).useComponentsV2().queue();
+	}
+
+	private void deletePublicPanel(DrawEntity draw, @Nullable Guild guild) {
+		if(guild == null || draw.getMessageId() == null)
+			return;
+
+		GuildMessageChannel channel = guild.getChannelById(GuildMessageChannel.class, draw.getChannelId());
+		if(channel == null)
+			return;
+
+		channel.deleteMessageById(draw.getMessageId())
+			.queue(null, failure -> log.debug("Could not delete panel of draw {}", draw.getId(), failure));
 	}
 
 	private void refreshSettings(ModalInteractionEvent event, DrawEntity draw) throws UiParseException {
@@ -438,6 +578,22 @@ public class DrawInteractionChain extends InteractionChainBase {
 				sb.append("\n-# ").append(TextUtil.truncate(oneLine(prize.getMessage()), SUMMARY_LENGTH));
 		}
 		return sb.toString();
+	}
+
+	private String infoDetails(DrawEntity draw) {
+		if(draw.getTitle() == null && draw.getDescription() == null)
+			return "*@{.draw.settings.no-info}@*";
+
+		String title = draw.getTitle() == null ? "@{.draw.panel.title}@" : draw.getTitle();
+		String details = "> **" + title + "**";
+		if(draw.getDescription() != null)
+			details += "\n-# " + TextUtil.truncate(oneLine(draw.getDescription()), SETTINGS_DESCRIPTION_LENGTH);
+		return details;
+	}
+
+	/** Prefixes every line with a markdown quote marker. */
+	private static String quote(String text) {
+		return "> " + text.replace("\n", "\n> ");
 	}
 
 	private String defaultPrizeDetails(DrawEntity draw) {

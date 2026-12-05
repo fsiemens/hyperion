@@ -8,6 +8,18 @@
 
 	<separator divider="true" spacing="1" />
 
+	<section>
+		<text-display>
+			<h3>@{.draw.settings.info}@</h3>
+			<text>{infoDetails}</text>
+		</text-display>
+		<button id="b.draw.info" style="secondary" params="draw">
+			<text>@{.draw.button.edit}@</text>
+		</button>
+	</section>
+
+	<separator divider="true" spacing="1" />
+
 	<text-display>
 		<h3>@{.draw.panel.prizes}@</h3>
 		<text>{prizeDetails}</text>
@@ -46,6 +58,18 @@
 		</button>
 		<button id="b.draw.participant.remove" style="danger" params="draw" disabled="#participantCount == 0">
 			<text>@{.draw.button.participant.remove}@</text>
+		</button>
+	</action-row>
+
+	<action-row>
+		<button id="b.draw.participant.clear" style="danger" params="draw" disabled="#participantCount == 0">
+			<text>@{.draw.button.participant.clear}@</text>
+		</button>
+		<button id="b.draw.transfer" style="secondary" params="draw">
+			<text>@{.draw.button.transfer}@</text>
+		</button>
+		<button id="b.draw.delete" style="danger" params="draw">
+			<text>@{.draw.button.delete}@</text>
 		</button>
 	</action-row>
 

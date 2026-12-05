@@ -28,6 +28,8 @@ import lombok.extern.slf4j.Slf4j;
 public class DrawService {
 
 	public static final int MAX_NAME_LENGTH = 64;
+	public static final int MAX_TITLE_LENGTH = 100;
+	public static final int MAX_DESCRIPTION_LENGTH = 1000;
 	public static final int MAX_MESSAGE_LENGTH = 500;
 	public static final int MAX_PRIZES = 25;
 	public static final int MAX_PRIZE_COUNT = 100;
@@ -43,11 +45,49 @@ public class DrawService {
 	}
 
 	public DrawEntity create(long guildId, long channelId, long ownerId) {
+		return create(guildId, channelId, ownerId, null, null);
+	}
+
+	/**
+	 * Creates a draw, optionally preconfigured by a template.
+	 * The template is copied, later changes of the template do not affect the draw.
+	 * @param title optional name, takes precedence over the name of the template
+	 */
+	public DrawEntity create(long guildId, long channelId, long ownerId, @Nullable DrawTemplate template, @Nullable String title) {
 		DrawEntity draw = new DrawEntity();
 		draw.setGuildId(guildId);
 		draw.setChannelId(channelId);
 		draw.setOwnerId(ownerId);
+		if(template != null)
+			applyTemplate(draw, template);
+		String validTitle = validateTitle(title);
+		if(validTitle != null)
+			draw.setTitle(validTitle);
 		return persistence.update(draw);
+	}
+
+	private void applyTemplate(DrawEntity draw, DrawTemplate template) {
+		Integer max = template.maxParticipants();
+		if(max != null && (max < 1 || max > MAX_PARTICIPANT_LIMIT))
+			throw new DrawException("error.draw.template-invalid");
+		if(template.prizesOrEmpty().size() > MAX_PRIZES)
+			throw new DrawException("error.draw.template-invalid");
+
+		try {
+			draw.setTitle(validateTitle(template.title()));
+			draw.setDescription(validateDescription(template.description()));
+			draw.setMaxParticipants(max);
+			DrawTemplate.Prize defaultPrize = template.defaultPrize();
+			if(defaultPrize != null) {
+				draw.setDefaultPrizeName(defaultPrize.name() == null || defaultPrize.name().isBlank() ? null : validateName(defaultPrize.name()));
+				draw.setDefaultPrizeMessage(validateMessage(defaultPrize.message()));
+			}
+			for(DrawTemplate.Prize prize : template.prizesOrEmpty())
+				draw.getPrizes().add(new DrawPrizeEntity(validateName(prize.name()), validateCount(prize.count()), validateMessage(prize.message())));
+		} catch(DrawException e) {
+			log.warn("Draw template contains invalid values: {}", e.getMessage());
+			throw new DrawException("error.draw.template-invalid");
+		}
 	}
 
 	public DrawEntity attachMessage(long drawId, long messageId) {
@@ -112,7 +152,81 @@ public class DrawService {
 		}
 	}
 
+	/** Removes all participants. @return number of removed participants */
+	public int clearParticipants(long drawId, long actorId) {
+		synchronized(lock(drawId)) {
+			DrawEntity draw = get(drawId);
+			requireOwner(draw, actorId);
+			int removed = draw.getParticipants().size();
+			if(removed > 0) {
+				draw.getParticipants().clear();
+				persistence.update(draw);
+			}
+			return removed;
+		}
+	}
+
+	// ===== Ownership and lifecycle =====
+
+	/** Hands the draw over to another user. The new owner does not have to be a participant. */
+	public DrawEntity transferOwnership(long drawId, long actorId, long newOwnerId) {
+		synchronized(lock(drawId)) {
+			DrawEntity draw = get(drawId);
+			requireOwner(draw, actorId);
+			if(draw.getOwnerId() == newOwnerId)
+				throw new DrawException("error.draw.already-owner");
+			draw.setOwnerId(newOwnerId);
+			return persistence.update(draw);
+		}
+	}
+
+	/** Deletes the draw including its in-memory result. @return the deleted draw */
+	public DrawEntity delete(long drawId, long actorId) {
+		synchronized(lock(drawId)) {
+			DrawEntity draw = get(drawId);
+			requireOwner(draw, actorId);
+			remove(draw);
+			return draw;
+		}
+	}
+
+	/**
+	 * Deletes the draws whose panel messages were deleted in Discord.
+	 * @return number of deleted draws
+	 */
+	public int deleteByMessages(Collection<Long> messageIds) {
+		int deleted = 0;
+		for(DrawEntity found : persistence.findByMessageIds(messageIds)) {
+			synchronized(lock(found.getId())) {
+				// may have been deleted concurrently, e.g. by the owner
+				if(persistence.findById(found.getId()).isEmpty())
+					continue;
+				remove(found);
+				deleted++;
+				log.info("Draw {} deleted because its panel message was deleted", found.getId());
+			}
+		}
+		return deleted;
+	}
+
+	private void remove(DrawEntity draw) {
+		persistence.delete(draw);
+		results.remove(draw.getId());
+		locks.remove(draw.getId());
+	}
+
 	// ===== Configuration =====
+
+	/** Sets name and description; blank values remove them. */
+	public DrawEntity setInfo(long drawId, long actorId, @Nullable String title, @Nullable String description) {
+		synchronized(lock(drawId)) {
+			DrawEntity draw = get(drawId);
+			requireOwner(draw, actorId);
+			draw.setTitle(validateTitle(title));
+			draw.setDescription(validateDescription(description));
+			return persistence.update(draw);
+		}
+	}
 
 	public DrawEntity addPrize(long drawId, long actorId, String name, int count, @Nullable String message) {
 		synchronized(lock(drawId)) {
@@ -250,6 +364,25 @@ public class DrawService {
 			throw new DrawException("error.draw.invalid-name");
 		if(value.length() > MAX_NAME_LENGTH)
 			throw new DrawException("error.draw.invalid-name");
+		return value;
+	}
+
+	private @Nullable String validateTitle(@Nullable String title) {
+		String value = sanitize(title);
+		if(value == null || value.isBlank())
+			return null;
+		value = value.replaceAll("\\s+", " ");
+		if(value.length() > MAX_TITLE_LENGTH)
+			throw new DrawException("error.draw.invalid-title");
+		return value;
+	}
+
+	private @Nullable String validateDescription(@Nullable String description) {
+		String value = sanitize(description);
+		if(value == null || value.isBlank())
+			return null;
+		if(value.length() > MAX_DESCRIPTION_LENGTH)
+			throw new DrawException("error.draw.invalid-description");
 		return value;
 	}
 

@@ -1,0 +1,30 @@
+{
+	"title": "@{.draw.template.lol.title}@",
+	"maxParticipants": 10,
+	"defaultPrize": {
+		"name": "@{.draw.template.lol.unassigned}@",
+		"message": "@{.draw.template.lol.unassigned.message}@"
+	},
+	"prizes": [
+		{
+			"name": "@{.draw.template.lol.imposter-a}@",
+			"count": 1,
+			"message": "@{.draw.template.lol.imposter-a.message}@"
+		},
+		{
+			"name": "@{.draw.template.lol.imposter-b}@",
+			"count": 1,
+			"message": "@{.draw.template.lol.imposter-b.message}@"
+		},
+		{
+			"name": "@{.draw.template.lol.team-a}@",
+			"count": 4,
+			"message": "@{.draw.template.lol.team-a.message}@"
+		},
+		{
+			"name": "@{.draw.template.lol.team-b}@",
+			"count": 4,
+			"message": "@{.draw.template.lol.team-b.message}@"
+		}
+	]
+}

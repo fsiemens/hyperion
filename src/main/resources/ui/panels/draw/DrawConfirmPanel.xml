@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<container xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../PanelSchema.xsd" id="p.draw.confirm">
+
+	<text-display if="#action == 'clear'">
+		<h3>@{.draw.confirm.clear.title}@</h3>
+		<text>@{.draw.confirm.clear.description}@</text>
+	</text-display>
+
+	<text-display if="#action == 'delete'">
+		<h3>@{.draw.confirm.delete.title}@</h3>
+		<text>@{.draw.confirm.delete.description}@</text>
+	</text-display>
+
+	<separator divider="true" spacing="1" />
+
+	<action-row>
+		<button id="b.draw.confirm.clear" style="danger" params="draw" if="#action == 'clear'">
+			<text>@{.draw.button.participant.clear}@</text>
+		</button>
+		<button id="b.draw.confirm.delete" style="danger" params="draw" if="#action == 'delete'">
+			<text>@{.draw.button.delete}@</text>
+		</button>
+		<button id="b.draw.confirm.cancel" style="secondary" params="draw">
+			<text>@{.draw.button.cancel}@</text>
+		</button>
+	</action-row>
+
+</container>

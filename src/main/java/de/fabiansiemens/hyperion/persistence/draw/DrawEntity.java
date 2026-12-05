@@ -51,6 +51,14 @@ public class DrawEntity {
 	@Column(nullable = false)
 	private long ownerId;
 
+	/** Optional name shown as panel heading; null = localized default */
+	@Column(length = 100)
+	private String title;
+
+	/** Optional description shown below the heading */
+	@Column(length = 1000)
+	private String description;
+
 	/** null = unlimited */
 	private Integer maxParticipants;
 

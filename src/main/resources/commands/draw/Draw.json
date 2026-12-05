@@ -7,7 +7,32 @@
 		"nsfw" : false,
 		"name_localizations" : { },
 		"description_localizations" : { },
-		"options" : [ ],
+		"options" : [
+			{
+				"name": "template",
+				"description": "Vorgefertigte Konfiguration, die direkt übernommen wird",
+				"name_localizations" : { "de" : "vorlage" },
+				"type": 3,
+				"required": false,
+				"choices": [
+					{
+						"name": "LoL-Imposter (5 Spieler)",
+						"value": "lol-imposter-5"
+					},
+					{
+						"name": "LoL-Imposter (10 Spieler, 2 Teams)",
+						"value": "lol-imposter-10"
+					}
+				]
+			},
+			{
+				"name": "name",
+				"description": "Optionaler Name der Auslosung",
+				"type": 3,
+				"required": false,
+				"max_length": 100
+			}
+		],
 		"type" : 1
 	}
 }

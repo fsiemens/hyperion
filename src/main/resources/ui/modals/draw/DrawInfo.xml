@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<modal xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../ModalSchema.xsd"
+	id="m.draw.info" params="draw" >
+  <title>@{.draw.settings.info}@</title>
+  <label>
+  	<title>@{.draw.modal.info.title.title}@</title>
+  	<description>@{.draw.modal.info.title.description}@</description>
+  	<textInput max="100" min="0" style="short" required="false" id="title">
+  		<placeholder>@{.draw.modal.info.title.placeholder}@</placeholder>
+  		<value>{title}</value>
+  	</textInput>
+  </label>
+  <label>
+  	<title>@{.draw.modal.info.description.title}@</title>
+  	<description>@{.draw.modal.info.description.description}@</description>
+  	<textInput max="1000" min="0" style="paragraph" required="false" id="description">
+  		<placeholder>@{.draw.modal.info.description.placeholder}@</placeholder>
+  		<value>{description}</value>
+  	</textInput>
+  </label>
+</modal>

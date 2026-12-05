@@ -1,0 +1,15 @@
+{
+	"title": "@{.draw.template.lol.title}@",
+	"maxParticipants": 5,
+	"defaultPrize": {
+		"name": "@{.draw.template.lol.player}@",
+		"message": "@{.draw.template.lol.player.message}@"
+	},
+	"prizes": [
+		{
+			"name": "@{.draw.template.lol.imposter}@",
+			"count": 1,
+			"message": "@{.draw.template.lol.imposter.message}@"
+		}
+	]
+}
