@@ -5,12 +5,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PostConstruct;
@@ -54,6 +57,43 @@ public class ResourceResolver {
 	/** Only the resource packaged in the JAR. */
 	public Resource resolveClasspath(String logicalPath) {
 		return new ClassPathResource(normalize(logicalPath));
+	}
+
+	/**
+	 * Lists all files below a folder, from the JAR and the override root combined.
+	 * @param folder logical folder, e.g. {@code ui}
+	 * @param suffix file name suffix, e.g. {@code .xml}
+	 * @return sorted logical paths, e.g. {@code ui/panels/draw/DrawPanel.xml}
+	 */
+	public SortedSet<String> listFiles(String folder, String suffix) {
+		String base = normalize(folder);
+		if(!base.endsWith("/"))
+			base += "/";
+		SortedSet<String> paths = new TreeSet<>();
+
+		PathMatchingResourcePatternResolver patternResolver = new PathMatchingResourcePatternResolver(getClass().getClassLoader());
+		try {
+			String rootUrl = patternResolver.getResource("classpath:" + base).getURL().toString();
+			for(Resource resource : patternResolver.getResources("classpath*:" + base + "**/*" + suffix)) {
+				String url = resource.getURL().toString();
+				if(url.startsWith(rootUrl))
+					paths.add(base + url.substring(rootUrl.length()));
+			}
+		} catch(IOException e) {
+			log.debug("Could not list packaged resources in {}", base, e);
+		}
+
+		Path dir = overrideRoot.resolve(base);
+		if(Files.isDirectory(dir)) {
+			try(Stream<Path> files = Files.walk(dir)) {
+				files.filter(Files::isRegularFile)
+					.filter(file -> file.getFileName().toString().endsWith(suffix))
+					.forEach(file -> paths.add(normalize(overrideRoot.relativize(file).toString())));
+			} catch(IOException e) {
+				log.warn("Could not list resource overrides in {}", dir, e);
+			}
+		}
+		return paths;
 	}
 
 	/** Strips leading "./" and "/" so that logical paths work for both lookups. */

@@ -6,7 +6,9 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -15,6 +17,7 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
+import javax.xml.validation.Validator;
 import javax.xml.transform.stream.StreamSource;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -24,6 +27,9 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.ls.DOMImplementationLS;
 import org.w3c.dom.ls.LSInput;
+import org.xml.sax.ErrorHandler;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 
 import de.fabiansiemens.hyperion.core.exceptions.UiParseException;
 import de.fabiansiemens.hyperion.core.resources.ResourceResolver;
@@ -42,6 +48,9 @@ import net.dv8tion.jda.api.utils.data.DataObject;
 @Slf4j
 @Service
 public class UiImportService {
+	
+	@Value("${ui.panels.root}")
+	private String xmlPanelsRoot;
 	
 	@Value("${ui.buttons.root}")
 	private String xmlButtonsRoot;
@@ -138,6 +147,53 @@ public class UiImportService {
 		
 	}
 	
+	/** Schema file a UI file is validated against at runtime, by its folder; null if unknown. */
+	public String schemaFor(String xmlPath) {
+		String path = ResourceResolver.normalize(xmlPath);
+		if(path.startsWith(ResourceResolver.normalize(xmlPanelsRoot)))
+			return panelSchemaFile;
+		if(path.startsWith(ResourceResolver.normalize(xmlButtonsRoot)))
+			return buttonsSchemaFile;
+		if(path.startsWith(ResourceResolver.normalize(xmlModalRoot)))
+			return modalSchemaFile;
+		if(path.startsWith(ResourceResolver.normalize(xmlSelectRoot)))
+			return selectSchemaFile;
+		return null;
+	}
+
+	/**
+	 * Validates a UI file against a schema and collects all problems instead of stopping at the first.
+	 * @return problems as "line:column message"; empty if the file is valid
+	 */
+	public List<String> validate(String xmlPath, String xsdFile) {
+		List<String> problems = new ArrayList<>();
+		Resource xml = resourceResolver.resolve(xmlPath);
+		if(!xml.exists()) {
+			problems.add("file not found");
+			return problems;
+		}
+		try {
+			Validator validator = schemaOf(xsdFile).newValidator();
+			validator.setErrorHandler(new ErrorHandler() {
+				@Override public void warning(SAXParseException e) { }
+				@Override public void error(SAXParseException e) { problems.add(position(e) + e.getMessage()); }
+				@Override public void fatalError(SAXParseException e) throws SAXException { throw e; }
+			});
+			try(InputStream in = xml.getInputStream()) {
+				validator.validate(new StreamSource(in, xml.getDescription()));
+			}
+		} catch(SAXParseException e) {
+			problems.add(position(e) + e.getMessage());
+		} catch(Exception e) {
+			problems.add(e.getMessage());
+		}
+		return problems;
+	}
+
+	private static String position(SAXParseException e) {
+		return e.getLineNumber() + ":" + e.getColumnNumber() + " ";
+	}
+
 	private Element loadXmlBaseElement(String xmlFile, String xsdFile) throws UiParseException {
 		Document dom;
 		try {

@@ -14,6 +14,7 @@ import de.fabiansiemens.hyperion.core.feature.FeatureDefinition;
 import de.fabiansiemens.hyperion.core.feature.FeatureMode;
 import de.fabiansiemens.hyperion.core.feature.FeatureRegistry;
 import de.fabiansiemens.hyperion.core.locale.HyperionMessageSource;
+import de.fabiansiemens.hyperion.core.resources.ResourceValidationService;
 import de.fabiansiemens.hyperion.core.util.Arguments;
 import de.fabiansiemens.hyperion.interactions.InteractionChainBase;
 import lombok.extern.slf4j.Slf4j;
@@ -34,11 +35,14 @@ import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 public class FeatureInteractionChain extends InteractionChainBase {
 
 	private static final String PANEL_PATH = "admin/FeaturePanel.xml";
+	/** Leaves room for the surrounding text within Discord's 2000 characters. */
+	private static final int PROBLEM_TEXT_BUDGET = 1500;
 
 	private final FeatureRegistry registry;
 	private final FeatureAccessService access;
 	private final HyperionMessageSource messageSource;
 	private final InteractionErrorHandler errorHandler;
+	private final ResourceValidationService resourceValidation;
 
 	public FeatureInteractionChain(ApplicationContext context) {
 		super(context);
@@ -46,6 +50,7 @@ public class FeatureInteractionChain extends InteractionChainBase {
 		this.access = context.getBean(FeatureAccessService.class);
 		this.messageSource = context.getBean(HyperionMessageSource.class);
 		this.errorHandler = context.getBean(InteractionErrorHandler.class);
+		this.resourceValidation = context.getBean(ResourceValidationService.class);
 	}
 
 	public void onFeatureCommand(SlashCommandInteractionEvent event) throws UiParseException {
@@ -102,7 +107,32 @@ public class FeatureInteractionChain extends InteractionChainBase {
 		}
 		messageSource.purgeCache();
 		log.info("Language cache purged by {}", event.getUser().getIdLong());
-		event.reply(les.getLocalizedExpression("success.feature.reload", event.getGuild())).setEphemeral(true).queue();
+
+		ResourceValidationService.Report report = resourceValidation.validateAndLog();
+		Guild guild = event.getGuild();
+		String check = report.isClean()
+				? les.getLocalizedExpression(".feature.reload.check-ok", guild, Arguments.of("files", report.fileCount()))
+				: les.getLocalizedExpression(".feature.reload.check-problems", guild, Arguments.of("files", report.fileCount())
+						.put("count", report.problems().size())
+						.put("problems", problemText(report.problems())));
+		event.reply(les.getLocalizedExpression("success.feature.reload", guild) + "\n" + check).setEphemeral(true).queue();
+	}
+
+	/** Problem lines that fit into the message; the full list is in the log. */
+	private static String problemText(List<String> problems) {
+		StringBuilder sb = new StringBuilder();
+		int shown = 0;
+		for(String problem : problems) {
+			// never let file contents be resolved as locale expressions or end the code block
+			String line = problem.replace("@{", "@\u200B{").replace("```", "` ` `");
+			if(sb.length() + line.length() + 1 > PROBLEM_TEXT_BUDGET)
+				break;
+			sb.append(line).append('\n');
+			shown++;
+		}
+		if(shown < problems.size())
+			sb.append("\u2026 +").append(problems.size() - shown);
+		return sb.toString().strip();
 	}
 
 	// ===== Rendering =====

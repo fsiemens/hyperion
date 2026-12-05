@@ -53,13 +53,14 @@ public class LocalizedExpressionService {
 		if(guild == null)
 			return getDefaultExpression(id, args);
 		
-		DiscordLocale locale = DiscordLocale.ENGLISH_US;
+		DiscordLocale locale = DiscordLocale.GERMAN;
 		Optional<GuildData> data = guildService.find(guild); 
 		if(data.isPresent()) {
 			locale = data.get().getSettings().getLocale();
 		}
 		
-		if(locale.equals(DiscordLocale.ENGLISH_US))
+		// German is the root language (language.properties)
+		if(locale.equals(DiscordLocale.GERMAN))
 			return getDefaultExpression(id, args);
 		
 		String content = messageSource.getMessage(id, null, null, locale.toLocale());
